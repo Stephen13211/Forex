@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a6"/><stop offset=".38" stop-color="#f6c64b"/><stop offset=".72" stop-color="#b97812"/><stop offset="1" stop-color="#ffe28a"/></linearGradient>
+  <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe9a0"/><stop offset="1" stop-color="#8e560b"/></linearGradient>
+</defs>
+<rect width="1024" height="1024" rx="220" fill="#08090c"/>
+<rect x="34" y="34" width="956" height="956" rx="190" fill="none" stroke="url(#edge)" stroke-width="18"/>
+<g fill="none" stroke="url(#gold)" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M512 238 C390 128 240 156 160 92 C170 244 274 332 405 328" stroke-width="42"/>
+  <path d="M512 238 C634 128 784 156 864 92 C854 244 750 332 619 328" stroke-width="42"/>
+  <path d="M405 328 C430 260 474 232 512 232 C550 232 594 260 619 328" stroke-width="32"/>
+  <path d="M250 760 L438 572 L560 670 L790 420" stroke-width="34"/>
+  <path d="M696 420 H790 V514" stroke-width="34"/>
+</g>
+<g fill="url(#gold)" stroke="#5b390b" stroke-width="12" stroke-linejoin="round">
+  <path d="M365 330 Q410 260 512 262 Q614 260 659 330 L630 540 Q605 650 512 694 Q419 650 394 540 Z"/>
+  <path d="M386 394 Q335 370 300 410 Q330 480 410 480 L438 430 Z"/>
+  <path d="M638 394 Q689 370 724 410 Q694 480 614 480 L586 430 Z"/>
+  <path d="M435 515 Q470 482 493 515 Q475 555 435 555 Z"/>
+  <path d="M589 515 Q554 482 531 515 Q549 555 589 555 Z"/>
+  <path d="M480 610 Q512 590 544 610 L512 650 Z"/>
+</g>
+<g fill="url(#gold)" stroke="#5b390b" stroke-width="10">
+  <rect x="735" y="700" width="58" height="120" rx="10"/>
+  <rect x="820" y="640" width="58" height="180" rx="10"/>
+  <rect x="650" y="748" width="58" height="72" rx="10"/>
+</g>
+</svg>

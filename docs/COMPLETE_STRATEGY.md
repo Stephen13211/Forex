@@ -10,17 +10,17 @@ Bullish regime requires H4 and H1 bullish structure (higher highs/higher lows) w
 Build zones from confirmed H4/H1 swing highs/lows, previous day and week high/low, repeated reactions, polarity flips, Asian session high/low and relevant session extremes. Use configurable zone width based on ATR/spread; never imply a level is exact to a single tick. Trendlines connect at least two confirmed swing highs (descending) or swing lows (ascending); a third touch strengthens confluence. Extend only after swings are confirmed. Invalidate a line after a decisive close through it and do not repaint historical signals.
 
 ## Setup sequence
-1. H4/H1 agree in direction and structure.
-2. M15 retraces against the trend toward a valid zone, trendline, EMA50 or VWAP confluence.
-3. Observe weakening countertrend pressure. A wick alone is not sufficient.
-4. Optional liquidity-sweep confirmation: price takes a known recent swing/session high or low and closes back inside the range; do not label every wick a sweep.
-5. M15 closes through the relevant local structure level in trend direction (BOS/CHOCH context must be explicit).
-6. M5 confirms direction, preferably with a retest/hold; no chasing an extended candle.
-7. Confirm target room and minimum 2R after spread, commission and expected slippage.
-8. Convert the owner's selected lot size using the broker's contract size and volume min/max/step. Do not resize the chosen lot or move the structural stop; estimate and log the cash loss implied by the stop distance and selected size.
+1. H4/H1 agree in direction and structure, supported by EMA50/EMA200 alignment.
+2. M15 retraces against the trend into the EMA50 area. The pullback can form over the previous 12 completed M15 candles; it does not have to occur on the breakout candle.
+3. A completed M15 candle closes through the latest confirmed local swing level in the higher-timeframe direction.
+4. M5 confirms the M15 break before entry; avoid chasing an extended move.
+5. Confirm the structural stop and minimum 2R target after spread, commission and expected slippage.
+6. Convert the owner's selected lot size using the broker's contract size and volume min/max/step. Do not resize the chosen lot or move the structural stop; estimate and log the cash loss implied by the stop distance and selected size.
 
-## Quality score (initial heuristic, not a probability)
-H4/H1 alignment 20; H1 structure 10; M15 pullback into zone 15; trendline confluence 10; liquidity sweep 10; M15 structure break 15; M5 confirmation 10; reward/risk and room to target 10. Minimum 80/100. Do not double-count correlated features. A high score never overrides a mandatory risk, spread, news, data-freshness or trend-alignment gate.
+Trendline confluence and liquidity sweeps may be recorded as optional context, but neither is a mandatory entry condition in the current core strategy. They must not independently reject an otherwise valid pullback-and-breakout setup.
+
+## Quality score
+The current deterministic implementation does not use the former 80/100 weighted score as an entry gate. A completed core setup returns a candidate score of 100; incomplete stages return descriptive NO TRADE reasons. This score is a rule-completion flag, not a probability or prediction of profitability.
 
 ## Risk limits for demo validation
 The owner chooses a fixed lot size. Convert it using the actual broker contract size and volume minimum/maximum/step. Never move the structural stop to fit lot size; estimate and log the cash loss implied by the selected size and stop distance. No arbitrary daily trade-count cap or daily/weekly cash-loss caps. Take valid setups subject to one open position at a time and a pause after three consecutive losses in a South African trading day. No martingale, grid, averaging down, recovery trades or increasing size after losses. Never force trades to meet a daily money target. Minimum initial R:R 1:2.

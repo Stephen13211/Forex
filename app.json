@@ -7,11 +7,16 @@
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
+    "icon": "./assets/gold-hunter-icon.png",
     "plugins": [
       "expo-router"
     ],
     "android": {
-      "package": "za.co.goldhunterai.app"
+      "package": "za.co.goldhunterai.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/gold-hunter-icon.png",
+        "backgroundColor": "#08090c"
+      }
     },
     "extra": {
       "router": {}
