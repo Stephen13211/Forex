@@ -56,7 +56,7 @@ function validCandles(c: Candle[]) {
 }
 
 /**
- * Conservative deterministic first-pass strategy. This deliberately returns NO TRADE
+ * Trend-continuation strategy. This deliberately returns NO TRADE
  * when any timeframe, structure, volatility, or risk prerequisite is missing.
  * News/session/spread and broker contract checks remain external mandatory gates.
  */
@@ -85,9 +85,12 @@ export function evaluateGoldSetup(input: {
   const last = m15.at(-1)!, prior = m15.at(-2)!;
   const recentHigh = highs.at(-1)!, recentLow = lows.at(-1)!;
   const ema50 = ema(m15.map(c=>c.close),50)!;
-  const pullback = direction === "buy"
-    ? last.low <= ema50 + a * 0.25 && last.low >= ema50 - a * 0.75
-    : last.high >= ema50 - a * 0.25 && last.high <= ema50 + a * 0.75;
+  // The pullback is allowed to form over several completed M15 candles.
+  // The breakout candle itself must not be the only candle that qualifies as the pullback.
+  const pullbackBars = m15.slice(-13, -1);
+  const pullback = pullbackBars.some(c => direction === "buy"
+    ? c.low <= ema50 + a * 0.25 && c.high >= ema50 - a * 0.75
+    : c.high >= ema50 - a * 0.25 && c.low <= ema50 + a * 0.75);
   const trendPivots = direction === "buy" ? lows.slice(-2) : highs.slice(-2);
   const trendline = trendPivots.length === 2
     ? trendPivots[0].price + (trendPivots[1].price - trendPivots[0].price)
@@ -102,13 +105,12 @@ export function evaluateGoldSetup(input: {
   const liquiditySweep = !!priorLiquidityPivot && (direction === "buy"
     ? sweepBars.some(c => c.low < priorLiquidityPivot.price && c.close > priorLiquidityPivot.price)
     : sweepBars.some(c => c.high > priorLiquidityPivot.price && c.close < priorLiquidityPivot.price));
+  const structureLevel = direction === "buy" ? highs.at(-1)!.price : lows.at(-1)!.price;
   const structureBreak = direction === "buy"
-    ? last.close > highs.at(-1)!.price && prior.close <= highs.at(-1)!.price
-    : last.close < lows.at(-1)!.price && prior.close >= lows.at(-1)!.price;
-  if (!pullback) { reasons.push("No qualifying M15 pullback near EMA50."); return noTrade(h4,h1,"no_pullback","waiting",40); }
-  if (!trendlineConfluence) { reasons.push("No confirmed trendline confluence at the M15 pullback."); return noTrade(h4,h1,"pullback","waiting_for_trendline",50); }
-  if (!liquiditySweep) { reasons.push("No confirmed liquidity sweep and close-back-through at a prior M15 swing."); return noTrade(h4,h1,"pullback","waiting_for_liquidity_sweep",60); }
-  if (!structureBreak) { reasons.push("No completed M15 close through confirmed local structure."); return noTrade(h4,h1,"sweep","waiting_for_M15_break",70); }
+    ? last.close > structureLevel && prior.close <= structureLevel
+    : last.close < structureLevel && prior.close >= structureLevel;
+  if (!pullback) { reasons.push("No M15 pullback into the EMA50 area within the previous 12 completed candles."); return noTrade(h4,h1,"no_pullback","waiting",40); }
+  if (!structureBreak) { reasons.push("Pullback found; waiting for a completed M15 close through confirmed local structure."); return noTrade(h4,h1,"pullback","waiting_for_M15_break",70); }
   const m5Last = m5.at(-1)!, m5Prev = m5.at(-2)!;
   const confirmed = direction === "buy"
     ? m5Last.close > m5Prev.high && m5Last.close > m5Last.open
@@ -125,7 +127,8 @@ export function evaluateGoldSetup(input: {
   const rr = Math.max(2, input.minimumRewardRisk ?? 2);
   const target = direction === "buy" ? entry + distance * rr : entry - distance * rr;
   const score = 100;
-  reasons.push("H4/H1 direction aligned, M15 EMA pullback, trendline confluence, liquidity sweep and structure break present, M5 confirmation present.");
+  reasons.push("H4/H1 direction aligned, M15 EMA-area pullback within the prior 12 completed candles, M15 structure break and M5 confirmation present.");
+  reasons.push(`Optional confluence only (not mandatory): trendline=${trendlineConfluence ? "yes" : "no"}, liquiditySweep=${liquiditySweep ? "yes" : "no"}.`);
   reasons.push("Stop is beyond the latest confirmed M15 swing with an ATR buffer; execution uses the owner's selected lot size and never moves the stop to fit volume.");
   reasons.push("External spread, news, session, freshness, account and broker-contract gates must pass before any order.");
   return { direction, score, status:"candidate", h4,h1,setup:"pullback_and_structure_break",confirmation:"m5_close_confirmation",
