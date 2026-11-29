@@ -24,10 +24,22 @@ jobs:
           python-version: "3.12"
       - name: Install Python dependencies
         run: python -m pip install --upgrade pip pandas numpy
-      - name: Download 12 months of XAUUSD M1 bid data
-        run: npx --yes dukascopy-node -i xauusd -from 2025-10-01 -to 2026-11-29 -t m1 -p bid -f csv --cache --retries 3 --batch-pause 2000 -dir data
-      - name: Download 12 months of XAUUSD M1 ask data
-        run: npx --yes dukascopy-node -i xauusd -from 2025-10-01 -to 2026-11-29 -t m1 -p ask -f csv --cache --retries 3 --batch-pause 2000 -dir data
+      - name: Download XAUUSD M1 bid and ask history
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p data
+          for month in 2025_10 2025_11 2025_12 2026_{01..10}; do
+            for side in bid ask; do
+              url="https://raw.githubusercontent.com/kevingtlin/Market-Data-Lab/main/xauusd/${side}/m1/xauusd_${side}_m1_${month}.csv"
+              out="data/xauusd_${side}_m1_${month}.csv"
+              echo "Downloading ${month} ${side}..."
+              curl --fail --location --retry 3 --retry-delay 2 "${url}" --output "${out}"
+              test -s "${out}"
+            done
+          done
+          echo "Downloaded files:"
+          ls -lh data/
       - name: Run strategy backtest
         run: python scripts/backtest_xauusd_1y.py
       - name: Upload backtest report
