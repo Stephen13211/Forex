@@ -218,9 +218,10 @@ def main():
       win_rate=("pnl_usd_gross",lambda s:float((s>0).mean()*100)),avg_r=("r_multiple","mean")).reset_index()
     wins=df.loc[df.pnl_usd_gross>0,"pnl_usd_gross"]; losses=df.loc[df.pnl_usd_gross<0,"pnl_usd_gross"]
     gross_profit=float(wins.sum()); gross_loss=float(-losses.sum())
+    calendar_months = max(1, len(pd.period_range(pd.Timestamp(START), (actual_end_exclusive - pd.Timedelta(seconds=1)).tz_localize(None), freq="M")))
     summary={"data_provider":"Dukascopy XAUUSD M1 bid/ask mirror dataset (GitHub mirror)","period_start":START,"requested_period_end_exclusive":END,"actual_data_end_exclusive":actual_end_exclusive.isoformat(),"trades":len(df),
       "lot_size":LOT,"assumed_contract_oz_per_lot":CONTRACT_OZ_PER_LOT,"assumed_exposure_oz":OZ,
-      "gross_pnl_usd":float(df.pnl_usd_gross.sum()),"average_monthly_gross_pnl_usd":float(monthly.net_pnl_usd.mean()),
+      "gross_pnl_usd":float(df.pnl_usd_gross.sum()),"average_monthly_gross_pnl_usd":float(df.pnl_usd_gross.sum()/calendar_months), "calendar_months_in_data":calendar_months, "active_months":int(monthly.month.nunique()),
       "win_rate_pct":float((df.pnl_usd_gross>0).mean()*100),"profit_factor":gross_profit/gross_loss if gross_loss else None,
       "max_drawdown_usd":float(-df.drawdown.min()),"max_drawdown_pct_of_peak":None,
       "average_r":float(df.r_multiple.mean()),"longest_losing_streak":int(max_streak(df.pnl_usd_gross.tolist())),
@@ -228,7 +229,7 @@ def main():
       "costs":"Bid/ask spread included from separate M1 feeds; commission, swap, slippage and historical news blackout not modelled.",
       "filters":f"H4/H1 structure+EMA, M15 pullback+break, M5 confirmation, ATR stop, planned {MIN_RR}R target, trailing activates at {TRAIL_START_R}R with {TRAIL_GAP_R}R gap when configured, one position, 3-loss daily pause, broad London/NY daytime window, spread <=10% M15 ATR.",
       "important":"Approximation, not Deriv cTrader verified. 100 oz/standard-lot contract assumed; actual 0.01-lot cash P&L depends on Deriv contract metadata."}
-    summary["experiment"]={"min_rr":MIN_RR,"atr_buffer":ATR_BUFFER,"pullback_bars":PULLBACK_BARS,"require_m5_confirmation":REQUIRE_M5_CONFIRMATION}
+    summary["experiment"]={"min_rr":MIN_RR,"atr_buffer":ATR_BUFFER,"pullback_bars":PULLBACK_BARS,"require_m5_confirmation":REQUIRE_M5_CONFIRMATION,"trail_start_r":TRAIL_START_R,"trail_gap_r":TRAIL_GAP_R}
     REPORT_DIR.mkdir(parents=True,exist_ok=True)
     df.to_csv(REPORT_DIR/"trades.csv",index=False)
     monthly.to_csv(REPORT_DIR/"monthly.csv",index=False)
