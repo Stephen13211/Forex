@@ -24,6 +24,9 @@ for p in sorted(root.glob("*/summary.json")):
       "average_trades_per_active_month":round(len(trades)/trades["month"].nunique(),2),
       "actual_data_end":d["actual_data_end_exclusive"],
       "lot_size":d["lot_size"],
+      "trail_start_r":d.get("experiment",{}).get("trail_start_r",999),
+      "trail_gap_r":d.get("experiment",{}).get("trail_gap_r",0.5),
+      "trailing_exits":int((trades["reason"]=="TRAIL_SL").sum()) if "reason" in trades else 0,
       "costs_note":d["costs"]
     })
 out=pd.DataFrame(rows)
