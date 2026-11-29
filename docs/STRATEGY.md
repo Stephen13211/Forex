@@ -10,7 +10,9 @@ XAUUSD gold CFD on a Deriv **cTrader DEMO** account. Resolve the exact broker sy
 - M5: entry confirmation.
 
 ## Direction and entry
-Bullish structure requires higher highs and higher lows on H4 and H1; bearish structure requires lower highs and lower lows. EMA50/EMA200 alignment is supporting evidence, not a replacement for structure. M15 must form a valid pullback and close through the relevant local structure in the higher-timeframe direction. M5 must confirm before entry. Sideways, unclear, stale or overextended conditions mean NO TRADE.
+Bullish structure requires higher highs and higher lows on H4 and H1; bearish structure requires lower highs and lower lows. EMA50/EMA200 alignment is supporting evidence, not a replacement for structure. The M15 pullback may develop over the previous 12 completed M15 candles and must retrace into the EMA50 area. A later completed M15 candle must close through the latest confirmed local swing structure in the higher-timeframe direction. M5 must then confirm the break before entry. A trendline touch and liquidity sweep are recorded as optional confluence only; neither is a mandatory entry condition. Sideways, unclear, stale or overextended conditions mean NO TRADE.
+
+The strategy is currently configured and executed for XAUUSD only. The same trend/pullback/breakout concept can be researched on other markets, but it must not be enabled on every symbol unchanged. Each instrument needs its own verified contract sizing, spread/commission model, volatility thresholds, trading hours, news treatment and historical/forward demo validation. Synthetic indices require a separate market profile and validation; do not assume the gold session or USD-news filters are suitable for them.
 
 ## Structural stop and sizing
 - BUY: stop below the confirmed previous swing low, with a volatility/ATR buffer.
