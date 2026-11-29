@@ -118,12 +118,13 @@ def main():
         m15=b15.loc[b15.index+pd.Timedelta(minutes=15)<=signal_close].tail(300)
         m5=b5.iloc[:k+1].tail(300)
         if len(h4)<220 or len(h1)<220 or len(m15)<220 or len(m5)<220: continue
-        if active:
+        if active or signal_close<=next_allowed_signal_time:
             continue
         if not session_ok(signal_close): continue
         # Approximate spread guard using the completed M5 close quote.
-        if signal_close not in a5.index: continue
-        spr=float(a5.loc[signal_close-pd.Timedelta(minutes=5),"close"]-b5.iloc[k].close)
+        signal_bar_start=signal_close-pd.Timedelta(minutes=5)
+        if signal_bar_start not in a5.index: continue
+        spr=float(a5.loc[signal_bar_start,"close"]-b5.iloc[k].close)
         av=atr(m15).iloc[-1]
         if not np.isfinite(av) or spr<0 or spr>av*.10: continue
         setup=evaluate(h4,h1,m15,m5)
@@ -170,6 +171,8 @@ def main():
         active["r_multiple"]=pnl/(risk*OZ)
         trades.append(active)
         if pnl<0: daily_losses[day]=daily_losses.get(day,0)+1
+        else: daily_losses[day]=0
+        next_allowed_signal_time=active["exit_time"]
         active=None
     if not trades: raise RuntimeError("No trades found; inspect data and strategy alignment before drawing conclusions")
     df=pd.DataFrame(trades)
