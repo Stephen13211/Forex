@@ -3,6 +3,7 @@ name: Gold Hunter AI XAUUSD 1-Year Backtest
 on:
   push:
     branches:
+      - main
       - research/xauusd-1y-backtest
   workflow_dispatch:
 
