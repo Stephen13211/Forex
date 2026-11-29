@@ -4,7 +4,7 @@ Inputs: Dukascopy M1 bid and ask CSVs. Output: JSON and CSV report.
 """
 from pathlib import Path
 from zoneinfo import ZoneInfo
-import json, math
+import json, math, os
 import numpy as np
 import pandas as pd
 
@@ -14,8 +14,13 @@ END = "2026-11-29"  # exclusive
 LOT = 0.01
 CONTRACT_OZ_PER_LOT = 100.0  # standard XAUUSD assumption; Deriv contract must be verified
 OZ = LOT * CONTRACT_OZ_PER_LOT
-MIN_RR = 2.0
-ATR_BUFFER = 0.2
+MIN_RR = float(os.getenv("MIN_RR", "2.0"))
+ATR_BUFFER = float(os.getenv("ATR_BUFFER", "0.2"))
+PULLBACK_BARS = int(os.getenv("PULLBACK_BARS", "12"))
+REQUIRE_M5_CONFIRMATION = os.getenv("REQUIRE_M5_CONFIRMATION", "1") == "1"
+TRAIL_START_R = float(os.getenv("TRAIL_START_R", "999"))
+TRAIL_GAP_R = float(os.getenv("TRAIL_GAP_R", "0.5"))
+REPORT_DIR = Path(os.getenv("REPORT_DIR", "report"))
 ROOT = Path("data")
 
 def load_side(side):
@@ -79,7 +84,7 @@ def evaluate(h4,h1,m15,m5):
     if len(highs)<2 or len(lows)<2: return None
     last,prior=m15.iloc[-1],m15.iloc[-2]
     e50=ema(m15.close,50).iloc[-1]
-    pull=m15.iloc[-13:-1]
+    pull=m15.iloc[-(PULLBACK_BARS+1):-1]
     if side=="buy":
         pb=((pull.low<=e50+a*.25)&(pull.high>=e50-a*.75)).any()
         level=highs[-1][1]
@@ -91,7 +96,7 @@ def evaluate(h4,h1,m15,m5):
     if not pb or not broke: return None
     ml,mp=m5.iloc[-1],m5.iloc[-2]
     confirm=(ml.close>mp.high and ml.close>ml.open) if side=="buy" else (ml.close<mp.low and ml.close<ml.open)
-    if not confirm: return None
+    if REQUIRE_M5_CONFIRMATION and not confirm: return None
     entry=float(ml.close)
     stop=float(lows[-1][1]-a*ATR_BUFFER) if side=="buy" else float(highs[-1][1]+a*ATR_BUFFER)
     dist=entry-stop if side=="buy" else stop-entry
@@ -146,21 +151,49 @@ def main():
         if risk<=0: continue
         target=entry+risk*MIN_RR if setup["side"]=="buy" else entry-risk*MIN_RR
         active={"time":et,"side":setup["side"],"entry":entry,"stop":stop,"target":target,"risk":risk,
-                "signal_time":signal_close,"exit_time":None,"exit":None,"reason":None}
-        # Walk forward from entry with executable exit side; if both hit in same M1 bar, assume SL first.
+                "signal_time":signal_close,"exit_time":None,"exit":None,"reason":None,
+                "trail_activated":False,"trail_start_r":TRAIL_START_R,"trail_gap_r":TRAIL_GAP_R}
+        best_favourable=entry
+        # Conservative M1 handling: test the stop already in force first. A newly
+        # tightened trailing stop becomes active on the NEXT M1 bar, avoiding
+        # optimistic same-candle assumptions about price order.
         for xt,xr in future.iloc[1:].iterrows():
             if active["side"]=="buy":
-                hit_sl=xr[("bid")]["low"]<=stop
-                hit_tp=xr[("bid")]["high"]>=target
-                if hit_sl or hit_tp:
-                    active["exit_time"]=xt; active["exit"]=stop if hit_sl else target
-                    active["reason"]="SL" if hit_sl else "TP"; break
+                bar_low=float(xr["bid"]["low"]); bar_high=float(xr["bid"]["high"])
+                if bar_low<=stop:
+                    active["exit_time"]=xt; active["exit"]=stop
+                    active["reason"]="TRAIL_SL" if active["trail_activated"] else "SL"; break
+                if not active["trail_activated"] and bar_high>=entry+risk*TRAIL_START_R:
+                    active["trail_activated"]=True
+                    best_favourable=bar_high
+                    stop=max(stop,best_favourable-risk*TRAIL_GAP_R)
+                    active["stop"]=stop
+                    continue
+                if not active["trail_activated"] and bar_high>=target:
+                    active["exit_time"]=xt; active["exit"]=target
+                    active["reason"]="TP"; break
+                if active["trail_activated"] and bar_high>best_favourable:
+                    best_favourable=bar_high
+                    stop=max(stop,best_favourable-risk*TRAIL_GAP_R)
+                    active["stop"]=stop
             else:
-                hit_sl=xr[("ask")]["high"]>=stop
-                hit_tp=xr[("ask")]["low"]<=target
-                if hit_sl or hit_tp:
-                    active["exit_time"]=xt; active["exit"]=stop if hit_sl else target
-                    active["reason"]="SL" if hit_sl else "TP"; break
+                bar_high=float(xr["ask"]["high"]); bar_low=float(xr["ask"]["low"])
+                if bar_high>=stop:
+                    active["exit_time"]=xt; active["exit"]=stop
+                    active["reason"]="TRAIL_SL" if active["trail_activated"] else "SL"; break
+                if not active["trail_activated"] and bar_low<=entry-risk*TRAIL_START_R:
+                    active["trail_activated"]=True
+                    best_favourable=bar_low
+                    stop=min(stop,best_favourable+risk*TRAIL_GAP_R)
+                    active["stop"]=stop
+                    continue
+                if not active["trail_activated"] and bar_low<=target:
+                    active["exit_time"]=xt; active["exit"]=target
+                    active["reason"]="TP"; break
+                if active["trail_activated"] and bar_low<best_favourable:
+                    best_favourable=bar_low
+                    stop=min(stop,best_favourable+risk*TRAIL_GAP_R)
+                    active["stop"]=stop
         if active["exit_time"] is None:
             # Do not silently discard a trade that remains open at the data boundary.
             xr=future.iloc[-1]
@@ -193,12 +226,13 @@ def main():
       "average_r":float(df.r_multiple.mean()),"longest_losing_streak":int(max_streak(df.pnl_usd_gross.tolist())),
       "gross_profit_usd":gross_profit,"gross_loss_usd":gross_loss,
       "costs":"Bid/ask spread included from separate M1 feeds; commission, swap, slippage and historical news blackout not modelled.",
-      "filters":"H4/H1 structure+EMA, M15 pullback+break, M5 confirmation, ATR stop, >=2R, one position, 3-loss daily pause, broad London/NY daytime window, spread <=10% M15 ATR.",
+      "filters":f"H4/H1 structure+EMA, M15 pullback+break, M5 confirmation, ATR stop, planned {MIN_RR}R target, trailing activates at {TRAIL_START_R}R with {TRAIL_GAP_R}R gap when configured, one position, 3-loss daily pause, broad London/NY daytime window, spread <=10% M15 ATR.",
       "important":"Approximation, not Deriv cTrader verified. 100 oz/standard-lot contract assumed; actual 0.01-lot cash P&L depends on Deriv contract metadata."}
-    Path("report").mkdir(exist_ok=True)
-    df.to_csv("report/trades.csv",index=False)
-    monthly.to_csv("report/monthly.csv",index=False)
-    Path("report/summary.json").write_text(json.dumps(summary,indent=2))
+    summary["experiment"]={"min_rr":MIN_RR,"atr_buffer":ATR_BUFFER,"pullback_bars":PULLBACK_BARS,"require_m5_confirmation":REQUIRE_M5_CONFIRMATION}
+    REPORT_DIR.mkdir(parents=True,exist_ok=True)
+    df.to_csv(REPORT_DIR/"trades.csv",index=False)
+    monthly.to_csv(REPORT_DIR/"monthly.csv",index=False)
+    (REPORT_DIR/"summary.json").write_text(json.dumps(summary,indent=2))
     print(json.dumps(summary,indent=2))
     print("\nMONTHLY\n"+monthly.to_string(index=False))
 
