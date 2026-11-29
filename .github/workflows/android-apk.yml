@@ -1,7 +1,6 @@
 name: Gold Hunter AI Android APK
 
 on:
-  # Build a fresh testing APK after every merge to main.
   push:
     branches:
       - main
@@ -33,7 +32,7 @@ jobs:
         run: npm install
 
       - name: Render app icon PNG from source SVG
-        run: npx --yes sharp-cli -i assets/gold-hunter-icon.svg -o assets/gold-hunter-icon.png resize 1024 1024
+        run: npx --yes --package sharp-cli sharp -i assets/gold-hunter-icon.svg -o assets/gold-hunter-icon.png --format png resize 1024 1024
 
       - name: Align Expo SDK dependencies
         run: npx expo install --fix
