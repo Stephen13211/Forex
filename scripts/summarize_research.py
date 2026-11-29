@@ -26,6 +26,8 @@ for p in sorted(root.glob("*/summary.json")):
       "lot_size":d["lot_size"],
       "trail_start_r":d.get("experiment",{}).get("trail_start_r",999),
       "trail_gap_r":d.get("experiment",{}).get("trail_gap_r",0.5),
+      "strategy_mode":d.get("experiment",{}).get("strategy_mode","pullback"),
+      "breakout_lookback":d.get("experiment",{}).get("breakout_lookback",None),
       "trailing_exits":int((trades["reason"]=="TRAIL_SL").sum()) if "reason" in trades else 0,
       "costs_note":d["costs"]
     })
