@@ -4,7 +4,7 @@ Inputs: Dukascopy M1 bid and ask CSVs. Output: JSON and CSV report.
 """
 from pathlib import Path
 from zoneinfo import ZoneInfo
-import json, math
+import json, math, os
 import numpy as np
 import pandas as pd
 
@@ -14,8 +14,11 @@ END = "2026-11-29"  # exclusive
 LOT = 0.01
 CONTRACT_OZ_PER_LOT = 100.0  # standard XAUUSD assumption; Deriv contract must be verified
 OZ = LOT * CONTRACT_OZ_PER_LOT
-MIN_RR = 2.0
-ATR_BUFFER = 0.2
+MIN_RR = float(os.getenv("MIN_RR", "2.0"))
+ATR_BUFFER = float(os.getenv("ATR_BUFFER", "0.2"))
+PULLBACK_BARS = int(os.getenv("PULLBACK_BARS", "12"))
+REQUIRE_M5_CONFIRMATION = os.getenv("REQUIRE_M5_CONFIRMATION", "1") == "1"
+REPORT_DIR = Path(os.getenv("REPORT_DIR", "report"))
 ROOT = Path("data")
 
 def load_side(side):
@@ -79,7 +82,7 @@ def evaluate(h4,h1,m15,m5):
     if len(highs)<2 or len(lows)<2: return None
     last,prior=m15.iloc[-1],m15.iloc[-2]
     e50=ema(m15.close,50).iloc[-1]
-    pull=m15.iloc[-13:-1]
+    pull=m15.iloc[-(PULLBACK_BARS+1):-1]
     if side=="buy":
         pb=((pull.low<=e50+a*.25)&(pull.high>=e50-a*.75)).any()
         level=highs[-1][1]
@@ -91,7 +94,7 @@ def evaluate(h4,h1,m15,m5):
     if not pb or not broke: return None
     ml,mp=m5.iloc[-1],m5.iloc[-2]
     confirm=(ml.close>mp.high and ml.close>ml.open) if side=="buy" else (ml.close<mp.low and ml.close<ml.open)
-    if not confirm: return None
+    if REQUIRE_M5_CONFIRMATION and not confirm: return None
     entry=float(ml.close)
     stop=float(lows[-1][1]-a*ATR_BUFFER) if side=="buy" else float(highs[-1][1]+a*ATR_BUFFER)
     dist=entry-stop if side=="buy" else stop-entry
@@ -195,10 +198,11 @@ def main():
       "costs":"Bid/ask spread included from separate M1 feeds; commission, swap, slippage and historical news blackout not modelled.",
       "filters":"H4/H1 structure+EMA, M15 pullback+break, M5 confirmation, ATR stop, >=2R, one position, 3-loss daily pause, broad London/NY daytime window, spread <=10% M15 ATR.",
       "important":"Approximation, not Deriv cTrader verified. 100 oz/standard-lot contract assumed; actual 0.01-lot cash P&L depends on Deriv contract metadata."}
-    Path("report").mkdir(exist_ok=True)
-    df.to_csv("report/trades.csv",index=False)
-    monthly.to_csv("report/monthly.csv",index=False)
-    Path("report/summary.json").write_text(json.dumps(summary,indent=2))
+    summary["experiment"]={"min_rr":MIN_RR,"atr_buffer":ATR_BUFFER,"pullback_bars":PULLBACK_BARS,"require_m5_confirmation":REQUIRE_M5_CONFIRMATION}
+    REPORT_DIR.mkdir(parents=True,exist_ok=True)
+    df.to_csv(REPORT_DIR/"trades.csv",index=False)
+    monthly.to_csv(REPORT_DIR/"monthly.csv",index=False)
+    (REPORT_DIR/"summary.json").write_text(json.dumps(summary,indent=2))
     print(json.dumps(summary,indent=2))
     print("\nMONTHLY\n"+monthly.to_string(index=False))
 
