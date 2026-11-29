@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Render app icon PNG from source SVG
+        run: npx --yes sharp-cli -i assets/gold-hunter-icon.svg -o assets/gold-hunter-icon.png resize 1024 1024
+
       - name: Align Expo SDK dependencies
         run: npx expo install --fix
 
