@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 START = "2025-11-29"
+DOWNLOAD_START = "2025-10-01"  # warm-up for 220 completed H4 bars
 END = "2026-11-29"  # exclusive
 LOT = 0.01
 CONTRACT_OZ_PER_LOT = 100.0  # standard XAUUSD assumption; Deriv contract must be verified
@@ -102,7 +103,7 @@ def main():
     bid,ask=load_side("bid"),load_side("ask")
     ix=bid.index.intersection(ask.index)
     bid,ask=bid.loc[ix],ask.loc[ix]
-    bid,ask=bid.loc[(bid.index>=pd.Timestamp(START,tz="UTC"))&(bid.index<pd.Timestamp(END,tz="UTC"))],ask.loc[(ask.index>=pd.Timestamp(START,tz="UTC"))&(ask.index<pd.Timestamp(END,tz="UTC"))]
+    bid,ask=bid.loc[(bid.index>=pd.Timestamp(DOWNLOAD_START,tz="UTC"))&(bid.index<pd.Timestamp(END,tz="UTC"))],ask.loc[(ask.index>=pd.Timestamp(DOWNLOAD_START,tz="UTC"))&(ask.index<pd.Timestamp(END,tz="UTC"))]
     if len(ix)<10000: raise RuntimeError("Historical dataset unexpectedly small")
     b5,b15,b1,b4=[candles(bid,x) for x in ("5min","15min","1h","4h")]
     a5,a15=candles(ask,"5min"),candles(ask,"15min")
@@ -111,6 +112,7 @@ def main():
     # Evaluate only after a completed M5 candle. Orders enter on the next available M1 open.
     for k in range(220, len(b5)-1):
         signal_close=b5.index[k]+pd.Timedelta(minutes=5)
+        if signal_close < pd.Timestamp(START,tz="UTC"): continue
         h4=b4.loc[b4.index+pd.Timedelta(hours=4)<=signal_close].tail(300)
         h1=b1.loc[b1.index+pd.Timedelta(hours=1)<=signal_close].tail(300)
         m15=b15.loc[b15.index+pd.Timedelta(minutes=15)<=signal_close].tail(300)
