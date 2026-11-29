@@ -20,6 +20,8 @@ PULLBACK_BARS = int(os.getenv("PULLBACK_BARS", "12"))
 REQUIRE_M5_CONFIRMATION = os.getenv("REQUIRE_M5_CONFIRMATION", "1") == "1"
 TRAIL_START_R = float(os.getenv("TRAIL_START_R", "999"))
 TRAIL_GAP_R = float(os.getenv("TRAIL_GAP_R", "0.5"))
+STRATEGY_MODE = os.getenv("STRATEGY_MODE", "pullback")
+BREAKOUT_LOOKBACK = int(os.getenv("BREAKOUT_LOOKBACK", "20"))
 REPORT_DIR = Path(os.getenv("REPORT_DIR", "report"))
 ROOT = Path("data")
 
@@ -104,6 +106,48 @@ def evaluate(h4,h1,m15,m5):
     target=entry+dist*MIN_RR if side=="buy" else entry-dist*MIN_RR
     return {"side":side,"signal_entry":entry,"stop":stop,"target":target,"risk":dist,"atr":float(a)}
 
+
+def evaluate_breakout(h4, h1, m15, m5):
+    """Donchian-style M15 close breakout in the H4/H1 prevailing trend."""
+    t4, t1 = trend(h4), trend(h1)
+    if t4 not in ("buy", "sell") or t4 != t1:
+        return None
+    side = t4
+    a = atr(m15).iloc[-1]
+    if not np.isfinite(a) or a <= 0 or len(m15) < BREAKOUT_LOOKBACK + 15:
+        return None
+    # Compare the latest completed M15 close with the preceding range only.
+    current = m15.iloc[-1]
+    prior = m15.iloc[-(BREAKOUT_LOOKBACK+1):-1]
+    upper = float(prior.high.max())
+    lower = float(prior.low.min())
+    if side == "buy":
+        if not (current.close > upper and m15.iloc[-2].close <= upper):
+            return None
+        structural = float(m15.low.iloc[-11:-1].min())
+        stop = min(structural, float(current.close - 1.5*a))
+        risk = float(current.close - stop)
+    else:
+        if not (current.close < lower and m15.iloc[-2].close >= lower):
+            return None
+        structural = float(m15.high.iloc[-11:-1].max())
+        stop = max(structural, float(current.close + 1.5*a))
+        risk = float(stop - current.close)
+    if not np.isfinite(risk) or risk <= 0 or risk > 3.0*a:
+        return None
+    ml, mp = m5.iloc[-1], m5.iloc[-2]
+    confirm = (ml.close > mp.high and ml.close > ml.open) if side == "buy" else (ml.close < mp.low and ml.close < ml.open)
+    if REQUIRE_M5_CONFIRMATION and not confirm:
+        return None
+    entry = float(ml.close)
+    # Recalculate the stop distance from the actual simulated entry.
+    actual_risk = entry - stop if side == "buy" else stop - entry
+    if actual_risk <= 0 or actual_risk > 3.0*a:
+        return None
+    target = entry + actual_risk*MIN_RR if side == "buy" else entry - actual_risk*MIN_RR
+    return {"side":side,"signal_entry":entry,"stop":stop,"target":target,"risk":actual_risk,"atr":float(a)}
+
+
 def main():
     bid,ask=load_side("bid"),load_side("ask")
     ix=bid.index.intersection(ask.index)
@@ -133,7 +177,7 @@ def main():
         spr=float(a5.loc[signal_bar_start,"close"]-b5.iloc[k].close)
         av=atr(m15).iloc[-1]
         if not np.isfinite(av) or spr<0 or spr>av*.10: continue
-        setup=evaluate(h4,h1,m15,m5)
+        setup=evaluate_breakout(h4,h1,m15,m5) if STRATEGY_MODE=="donchian_breakout" else evaluate(h4,h1,m15,m5)
         if not setup: continue
         sig_m15=m15.index[-1]
         if sig_m15==last_m15_signal: continue
@@ -227,9 +271,9 @@ def main():
       "average_r":float(df.r_multiple.mean()),"longest_losing_streak":int(max_streak(df.pnl_usd_gross.tolist())),
       "gross_profit_usd":gross_profit,"gross_loss_usd":gross_loss,
       "costs":"Bid/ask spread included from separate M1 feeds; commission, swap, slippage and historical news blackout not modelled.",
-      "filters":f"H4/H1 structure+EMA, M15 pullback+break, M5 confirmation, ATR stop, planned {MIN_RR}R target, trailing activates at {TRAIL_START_R}R with {TRAIL_GAP_R}R gap when configured, one position, 3-loss daily pause, broad London/NY daytime window, spread <=10% M15 ATR.",
+      "filters":f"H4/H1 structure+EMA, M15 pullback+break, M5 confirmation, ATR stop, planned {MIN_RR}R target, strategy={STRATEGY_MODE}, trailing activates at {TRAIL_START_R}R with {TRAIL_GAP_R}R gap when configured, one position, 3-loss daily pause, broad London/NY daytime window, spread <=10% M15 ATR.",
       "important":"Approximation, not Deriv cTrader verified. 100 oz/standard-lot contract assumed; actual 0.01-lot cash P&L depends on Deriv contract metadata."}
-    summary["experiment"]={"min_rr":MIN_RR,"atr_buffer":ATR_BUFFER,"pullback_bars":PULLBACK_BARS,"require_m5_confirmation":REQUIRE_M5_CONFIRMATION,"trail_start_r":TRAIL_START_R,"trail_gap_r":TRAIL_GAP_R}
+    summary["experiment"]={"min_rr":MIN_RR,"atr_buffer":ATR_BUFFER,"pullback_bars":PULLBACK_BARS,"require_m5_confirmation":REQUIRE_M5_CONFIRMATION,"trail_start_r":TRAIL_START_R,"trail_gap_r":TRAIL_GAP_R,"strategy_mode":STRATEGY_MODE,"breakout_lookback":BREAKOUT_LOOKBACK}
     REPORT_DIR.mkdir(parents=True,exist_ok=True)
     df.to_csv(REPORT_DIR/"trades.csv",index=False)
     monthly.to_csv(REPORT_DIR/"monthly.csv",index=False)
