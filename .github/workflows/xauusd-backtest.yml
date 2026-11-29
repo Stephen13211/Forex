@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - research/xauusd-1y-backtest
+      - research/strategy-optimization-2026-11-29
   workflow_dispatch:
 
 permissions:
