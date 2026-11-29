@@ -59,6 +59,12 @@ jobs:
           run_test combined_more_entries 2.0 0.2 20 0
           echo "===== trailing_after_1_5R ====="
           MIN_RR=2.0 ATR_BUFFER=0.2 PULLBACK_BARS=12 REQUIRE_M5_CONFIRMATION=1 TRAIL_START_R=1.5 TRAIL_GAP_R=0.5 REPORT_DIR=report/trailing_after_1_5R python scripts/backtest_xauusd_1y.py
+          echo "===== donchian_breakout_12 ====="
+          STRATEGY_MODE=donchian_breakout BREAKOUT_LOOKBACK=12 MIN_RR=2.0 ATR_BUFFER=0.2 REQUIRE_M5_CONFIRMATION=0 REPORT_DIR=report/donchian_breakout_12 python scripts/backtest_xauusd_1y.py
+          echo "===== donchian_breakout_20 ====="
+          STRATEGY_MODE=donchian_breakout BREAKOUT_LOOKBACK=20 MIN_RR=2.0 ATR_BUFFER=0.2 REQUIRE_M5_CONFIRMATION=0 REPORT_DIR=report/donchian_breakout_20 python scripts/backtest_xauusd_1y.py
+          echo "===== donchian_breakout_40 ====="
+          STRATEGY_MODE=donchian_breakout BREAKOUT_LOOKBACK=40 MIN_RR=2.0 ATR_BUFFER=0.2 REQUIRE_M5_CONFIRMATION=0 REPORT_DIR=report/donchian_breakout_40 python scripts/backtest_xauusd_1y.py
           python scripts/summarize_research.py
       - name: Upload backtest report
         uses: actions/upload-artifact@v4
