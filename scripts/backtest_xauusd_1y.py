@@ -102,12 +102,12 @@ def main():
     bid,ask=load_side("bid"),load_side("ask")
     ix=bid.index.intersection(ask.index)
     bid,ask=bid.loc[ix],ask.loc[ix]
-    bid,ask=bid.loc[START:END],ask.loc[START:END]
+    bid,ask=bid.loc[(bid.index>=pd.Timestamp(START,tz="UTC"))&(bid.index<pd.Timestamp(END,tz="UTC"))],ask.loc[(ask.index>=pd.Timestamp(START,tz="UTC"))&(ask.index<pd.Timestamp(END,tz="UTC"))]
     if len(ix)<10000: raise RuntimeError("Historical dataset unexpectedly small")
     b5,b15,b1,b4=[candles(bid,x) for x in ("5min","15min","1h","4h")]
     a5,a15=candles(ask,"5min"),candles(ask,"15min")
     m1=pd.concat({"bid":bid,"ask":ask},axis=1).dropna()
-    trades=[]; active=None; daily_losses={}; last_m15_signal=None
+    trades=[]; active=None; daily_losses={}; last_m15_signal=None; next_allowed_signal_time=pd.Timestamp(START,tz="UTC")
     # Evaluate only after a completed M5 candle. Orders enter on the next available M1 open.
     for k in range(220, len(b5)-1):
         signal_close=b5.index[k]+pd.Timedelta(minutes=5)
