@@ -108,6 +108,7 @@ def main():
     b5,b15,b1,b4=[candles(bid,x) for x in ("5min","15min","1h","4h")]
     a5,a15=candles(ask,"5min"),candles(ask,"15min")
     m1=pd.concat({"bid":bid,"ask":ask},axis=1).dropna()
+    actual_end_exclusive = min(pd.Timestamp(END, tz="UTC"), m1.index.max() + pd.Timedelta(minutes=1))
     trades=[]; active=None; daily_losses={}; last_m15_signal=None; next_allowed_signal_time=pd.Timestamp(START,tz="UTC")
     # Evaluate only after a completed M5 candle. Orders enter on the next available M1 open.
     for k in range(220, len(b5)-1):
@@ -184,7 +185,7 @@ def main():
       win_rate=("pnl_usd_gross",lambda s:float((s>0).mean()*100)),avg_r=("r_multiple","mean")).reset_index()
     wins=df.loc[df.pnl_usd_gross>0,"pnl_usd_gross"]; losses=df.loc[df.pnl_usd_gross<0,"pnl_usd_gross"]
     gross_profit=float(wins.sum()); gross_loss=float(-losses.sum())
-    summary={"data_provider":"Dukascopy","period_start":START,"period_end_exclusive":END,"trades":len(df),
+    summary={"data_provider":"Dukascopy XAUUSD M1 bid/ask mirror dataset (GitHub mirror)","period_start":START,"requested_period_end_exclusive":END,"actual_data_end_exclusive":actual_end_exclusive.isoformat(),"trades":len(df),
       "lot_size":LOT,"assumed_contract_oz_per_lot":CONTRACT_OZ_PER_LOT,"assumed_exposure_oz":OZ,
       "gross_pnl_usd":float(df.pnl_usd_gross.sum()),"average_monthly_gross_pnl_usd":float(monthly.net_pnl_usd.mean()),
       "win_rate_pct":float((df.pnl_usd_gross>0).mean()*100),"profit_factor":gross_profit/gross_loss if gross_loss else None,
