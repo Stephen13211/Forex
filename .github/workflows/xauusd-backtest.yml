@@ -65,6 +65,10 @@ jobs:
           STRATEGY_MODE=donchian_breakout BREAKOUT_LOOKBACK=20 MIN_RR=2.0 ATR_BUFFER=0.2 REQUIRE_M5_CONFIRMATION=0 REPORT_DIR=report/donchian_breakout_20 python scripts/backtest_xauusd_1y.py
           echo "===== donchian_breakout_40 ====="
           STRATEGY_MODE=donchian_breakout BREAKOUT_LOOKBACK=40 MIN_RR=2.0 ATR_BUFFER=0.2 REQUIRE_M5_CONFIRMATION=0 REPORT_DIR=report/donchian_breakout_40 python scripts/backtest_xauusd_1y.py
+          echo "===== h4_regime_pullback ====="
+          STRATEGY_MODE=h4_regime_pullback MIN_RR=2.0 PULLBACK_BARS=12 REQUIRE_M5_CONFIRMATION=0 REPORT_DIR=report/h4_regime_pullback python scripts/backtest_xauusd_1y.py
+          echo "===== h4_regime_breakout ====="
+          STRATEGY_MODE=h4_regime_breakout BREAKOUT_LOOKBACK=20 MIN_RR=2.0 REQUIRE_M5_CONFIRMATION=0 REPORT_DIR=report/h4_regime_breakout python scripts/backtest_xauusd_1y.py
           python scripts/summarize_research.py
       - name: Upload backtest report
         uses: actions/upload-artifact@v4
