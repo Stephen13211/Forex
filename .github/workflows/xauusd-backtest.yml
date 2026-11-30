@@ -6,6 +6,7 @@ on:
       - main
       - research/xauusd-1y-backtest
       - research/strategy-optimization-2026-11-29
+      - research/baseline-opportunity-expansion
   workflow_dispatch:
 
 permissions:
