@@ -148,6 +148,92 @@ def evaluate_breakout(h4, h1, m15, m5):
     return {"side":side,"signal_entry":entry,"stop":stop,"target":target,"risk":actual_risk,"atr":float(a)}
 
 
+
+def h1_ema_direction(df):
+    """Less restrictive H1 confirmation: EMA alignment and price location, no swing-pivot requirement."""
+    if len(df) < 220:
+        return "unknown"
+    e50, e200 = ema(df.close, 50).iloc[-1], ema(df.close, 200).iloc[-1]
+    close = df.close.iloc[-1]
+    if e50 > e200 and close > e50:
+        return "buy"
+    if e50 < e200 and close < e50:
+        return "sell"
+    return "sideways"
+
+
+def evaluate_h4_regime_pullback(h4, h1, m15, m5):
+    """H4 structure defines direction; H1 EMA regime confirms; M15 EMA-zone pullback + micro-break triggers."""
+    side = trend(h4)
+    if side not in ("buy", "sell") or h1_ema_direction(h1) != side:
+        return None
+    a = atr(m15).iloc[-1]
+    if not np.isfinite(a) or a <= 0 or len(m15) < 60:
+        return None
+    e20, e50 = ema(m15.close, 20).iloc[-1], ema(m15.close, 50).iloc[-1]
+    pull = m15.iloc[-(PULLBACK_BARS+1):-1]
+    prior = m15.iloc[-4:-1]
+    current = m15.iloc[-1]
+    if side == "buy":
+        zone_low, zone_high = min(e20, e50)-a*.35, max(e20, e50)+a*.35
+        touched = ((pull.low <= zone_high) & (pull.high >= zone_low)).any()
+        level = float(prior.high.max())
+        broke = current.close > level and m15.iloc[-2].close <= level
+        structural = float(m15.low.iloc[-11:-1].min())
+        stop = structural-a*.2
+    else:
+        zone_low, zone_high = min(e20, e50)-a*.35, max(e20, e50)+a*.35
+        touched = ((pull.high >= zone_low) & (pull.low <= zone_high)).any()
+        level = float(prior.low.min())
+        broke = current.close < level and m15.iloc[-2].close >= level
+        structural = float(m15.high.iloc[-11:-1].max())
+        stop = structural+a*.2
+    if not touched or not broke:
+        return None
+    ml, mp = m5.iloc[-1], m5.iloc[-2]
+    confirm = (ml.close > mp.high and ml.close > ml.open) if side == "buy" else (ml.close < mp.low and ml.close < ml.open)
+    if REQUIRE_M5_CONFIRMATION and not confirm:
+        return None
+    entry = float(ml.close)
+    risk = entry-stop if side == "buy" else stop-entry
+    if not np.isfinite(risk) or risk <= 0 or risk > a*3:
+        return None
+    target = entry+risk*MIN_RR if side == "buy" else entry-risk*MIN_RR
+    return {"side":side,"signal_entry":entry,"stop":stop,"target":target,"risk":risk,"atr":float(a)}
+
+
+def evaluate_h4_regime_breakout(h4, h1, m15, m5):
+    """H4 structure defines direction; H1 EMA regime confirms; M15 Donchian close breakout triggers."""
+    side = trend(h4)
+    if side not in ("buy", "sell") or h1_ema_direction(h1) != side:
+        return None
+    a = atr(m15).iloc[-1]
+    if not np.isfinite(a) or a <= 0 or len(m15) < BREAKOUT_LOOKBACK+15:
+        return None
+    current = m15.iloc[-1]
+    prior = m15.iloc[-(BREAKOUT_LOOKBACK+1):-1]
+    if side == "buy":
+        level = float(prior.high.max())
+        if not (current.close > level and m15.iloc[-2].close <= level):
+            return None
+        stop = min(float(m15.low.iloc[-11:-1].min()), float(current.close-1.5*a))
+    else:
+        level = float(prior.low.min())
+        if not (current.close < level and m15.iloc[-2].close >= level):
+            return None
+        stop = max(float(m15.high.iloc[-11:-1].max()), float(current.close+1.5*a))
+    ml, mp = m5.iloc[-1], m5.iloc[-2]
+    confirm = (ml.close > mp.high and ml.close > ml.open) if side == "buy" else (ml.close < mp.low and ml.close < ml.open)
+    if REQUIRE_M5_CONFIRMATION and not confirm:
+        return None
+    entry = float(ml.close)
+    risk = entry-stop if side == "buy" else stop-entry
+    if not np.isfinite(risk) or risk <= 0 or risk > 3*a:
+        return None
+    target = entry+risk*MIN_RR if side == "buy" else entry-risk*MIN_RR
+    return {"side":side,"signal_entry":entry,"stop":stop,"target":target,"risk":risk,"atr":float(a)}
+
+
 def main():
     bid,ask=load_side("bid"),load_side("ask")
     ix=bid.index.intersection(ask.index)
@@ -177,7 +263,14 @@ def main():
         spr=float(a5.loc[signal_bar_start,"close"]-b5.iloc[k].close)
         av=atr(m15).iloc[-1]
         if not np.isfinite(av) or spr<0 or spr>av*.10: continue
-        setup=evaluate_breakout(h4,h1,m15,m5) if STRATEGY_MODE=="donchian_breakout" else evaluate(h4,h1,m15,m5)
+        if STRATEGY_MODE == "donchian_breakout":
+            setup = evaluate_breakout(h4,h1,m15,m5)
+        elif STRATEGY_MODE == "h4_regime_pullback":
+            setup = evaluate_h4_regime_pullback(h4,h1,m15,m5)
+        elif STRATEGY_MODE == "h4_regime_breakout":
+            setup = evaluate_h4_regime_breakout(h4,h1,m15,m5)
+        else:
+            setup = evaluate(h4,h1,m15,m5)
         if not setup: continue
         sig_m15=m15.index[-1]
         if sig_m15==last_m15_signal: continue
