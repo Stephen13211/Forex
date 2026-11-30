@@ -7,8 +7,13 @@ import pandas as pd
 root=Path("report")
 rows=[]
 for p in sorted(root.glob("*/summary.json")):
+    # Diagnostic folders contain signal summaries, not backtest trade summaries.
+    # Only include folders that have the trades.csv produced by the backtester.
+    trades_path = p.parent / "trades.csv"
+    if not trades_path.exists():
+        continue
     d=json.loads(p.read_text())
-    trades=pd.read_csv(p.parent/"trades.csv")
+    trades=pd.read_csv(trades_path)
     rows.append({
       "experiment":p.parent.name,
       "trades":d["trades"],
